@@ -46,12 +46,20 @@ def testing_procedure(null_dist_scores, input_scores, mode, palpha, ppvalue_corr
             except KeyError:  # The genes might have been filtered out during preprocessing
                 known_assoc[(gene1, gene2)] = (1.0, 1.0)
 
+    # Scores of the significant gene pairs. The diagonal (a gene paired with itself) is not a
+    # test: fdr() leaves its p-values unadjusted, so it must not enter the threshold.
+    significant = p_values_adj.to_numpy() < float(sig_lvl)
+    np.fill_diagonal(significant, False)
+    significant_scores = input_scores.to_numpy()[significant].astype(float)
+
     if mode == "association":
-        min_significant_k = np.nanmin(input_scores[(p_values_adj < float(sig_lvl))])
+        min_significant_k = (np.nanmin(significant_scores) if significant_scores.size
+                             else np.nan)
         output.write_log(poutput, f"simultaneous score threshold for {mode}: {min_significant_k}")
 
     if mode == "dissociation":
-        max_significant_k = np.nanmax(input_scores[(p_values_adj < float(sig_lvl))])
+        max_significant_k = (np.nanmax(significant_scores) if significant_scores.size
+                             else np.nan)
         output.write_log(poutput, f"simultaneous score threshold for {mode}: {max_significant_k}")
 
     # drop all non-associated genes and set p-values > alpha to nan
